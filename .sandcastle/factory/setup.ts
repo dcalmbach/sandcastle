@@ -6,6 +6,8 @@ import { factoryHome } from "./config.ts";
 import type { FactoryConfig, RepoConfig } from "./config.ts";
 import { exec } from "./exec.ts";
 import { ghCli } from "./github.ts";
+import { inTurn } from "./inTurn.ts";
+import { BLOCKED, IN_PROGRESS, START_LABELS } from "./labels.ts";
 
 const TOKENS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
 
@@ -73,3 +75,15 @@ export const problems = async (config: FactoryConfig): Promise<string[]> => {
     result.status === "rejected" ? [describeError(result.reason)] : [],
   );
 };
+
+/** Creates the factory's labels in every repo that lacks them. */
+export const createLabels = async (
+  { repos }: FactoryConfig,
+  log: (message: string) => void,
+): Promise<void> =>
+  inTurn(repos, async ({ repo }) => {
+    await inTurn([...START_LABELS, IN_PROGRESS, BLOCKED], async (label) =>
+      ghCli.createLabel(repo, label),
+    );
+    log(`${repo}: labels are in place`);
+  });

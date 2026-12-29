@@ -77,7 +77,7 @@ const gh = async (args: readonly string[], stdin?: string): Promise<string> =>
   exec("gh", args, stdin === undefined ? {} : { stdin });
 
 /** Runs `gh` and parses the JSON it prints. */
-const ghJson = async <T>(
+export const ghJson = async <T>(
   schema: z.ZodType<T>,
   args: readonly string[],
   body?: unknown,

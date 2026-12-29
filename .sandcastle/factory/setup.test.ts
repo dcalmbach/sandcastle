@@ -4,8 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { claimMessage, parseClaim } from "./claim.ts";
 import { parseConfig } from "./config.ts";
-import { lockMachine } from "./lock.ts";
+import { isRunning, lockMachine } from "./lock.ts";
 import { serviceFile } from "./service.ts";
+import { formatStatus } from "./status.ts";
 
 describe("claims", () => {
   it("reads back what it writes, and nothing else", () => {
@@ -35,7 +36,11 @@ describe.skipIf(process.platform === "win32")("lock", () => {
   it("lets one factory run, and survives a stale socket", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "fl-"));
     writeFileSync(path.join(home, "factory.sock"), "");
+    await expect(isRunning(home)).resolves.toBe(false);
+
     const lock = await lockMachine(home);
+
+    await expect(isRunning(home)).resolves.toBe(true);
 
     await expect(lockMachine(home)).rejects.toThrow(/already running/u);
 
@@ -57,5 +62,40 @@ describe("service file", () => {
     expect(file).toContain(
       `PATH=${["/opt/node/bin", "/usr/bin"].join(path.delimiter)}"`,
     );
+  });
+});
+
+describe("status", () => {
+  const item = (number: number) => ({
+    number,
+    title: `Issue ${number}`,
+    url: `https://github.com/o/shop/issues/${number}`,
+  });
+
+  it("names the machine at work, and keeps going past an unreadable repo", () => {
+    const text = formatStatus({
+      machine: "mac",
+      running: false,
+      agentLog: { file: "/logs/o-shop-1.log", ageSeconds: 600 },
+      repos: [
+        {
+          repo: "o/shop",
+          working: [
+            { ...item(1), claim: { issue: 1, machine: "linux", attempt: 2 } },
+          ],
+          waiting: [],
+          blocked: [item(3)],
+          pullRequests: [],
+        },
+        { repo: "o/gone", error: "HTTP 404" },
+      ],
+    });
+
+    expect(text).toContain("Factory on mac: NOT RUNNING");
+    expect(text).toContain("(last written 10 min ago)");
+    expect(text).toContain("#1 Issue 1 (on linux, attempt 2)");
+    expect(text).toContain("#3 Issue 3");
+    expect(text).not.toContain("Waiting");
+    expect(text).toContain("o/gone\n  can't be read: HTTP 404");
   });
 });

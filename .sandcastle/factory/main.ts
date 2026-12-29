@@ -5,17 +5,20 @@
 //   npm run factory -- check    check this machine's setup, change nothing
 //   npm run factory -- labels   create the labels in every configured repo
 //   npm run factory -- service  print the launchd or systemd service file
+//   npm run factory -- status   show what the factory is doing
+//   npm run factory -- running  exit 0 if a factory runs on this machine
+//
+// install.sh and monitor.sh wrap these.
 
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { factoryHome, loadConfig } from "./config.ts";
 import type { FactoryConfig } from "./config.ts";
-import { ghCli } from "./github.ts";
-import { inTurn } from "./inTurn.ts";
-import { BLOCKED, IN_PROGRESS, START_LABELS } from "./labels.ts";
+import { isRunning } from "./lock.ts";
 import type { Platform } from "./labels.ts";
 import { serviceFile } from "./service.ts";
-import { problems } from "./setup.ts";
+import { createLabels, problems } from "./setup.ts";
+import { formatStatus, readStatus } from "./status.ts";
 import { watch } from "./watch.ts";
 
 const log = (message: string): void => {
@@ -62,13 +65,17 @@ const commands: Record<string, () => Promise<void>> = {
     log("Ready.");
   },
   labels: async () => {
-    const { repos } = await loadHome();
-    await inTurn(repos, async ({ repo }) => {
-      await inTurn([...START_LABELS, IN_PROGRESS, BLOCKED], async (label) =>
-        ghCli.createLabel(repo, label),
-      );
-      log(`${repo}: labels are in place`);
-    });
+    await createLabels(await loadHome(), log);
+  },
+  status: async () => {
+    console.log(
+      formatStatus(await readStatus(factoryHome(), await loadHome())),
+    );
+  },
+  running: async () => {
+    if (!(await isRunning(factoryHome()))) {
+      throw new Error("No factory is running on this machine.");
+    }
   },
   service: async () => {
     console.log(
@@ -87,7 +94,7 @@ try {
   const command = commands[name];
   if (command === undefined) {
     throw new Error(
-      `Unknown command "${name}": use check, labels, service, or none.`,
+      `Unknown command "${name}": use check, labels, service, status, running, or none.`,
     );
   }
   await command();

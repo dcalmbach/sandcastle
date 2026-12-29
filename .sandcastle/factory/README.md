@@ -15,33 +15,28 @@ The factory sets `agent:in-progress` while it works, and `agent:blocked` with a 
 Do this on each machine, from a clone of this repo.
 
 1. Install Node 22 or later, `git`, [`gh`](https://cli.github.com) and Claude Code, plus the tools the watched repos build with. Linux also needs [Bubblewrap](../../docs/guide/guide-bwrap.md#2-install-bubblewrap).
-2. Run `npm ci` here, and log in with `gh auth login`.
-3. Create `~/.sandcastle-factory/config.json`. Each machine needs its own `machine` name, and must keep it.
-
-   ```json
-   {
-     "machine": "mac",
-     "repos": [
-       { "repo": "owner/shop", "setup": "npm ci", "check": "npm test" }
-     ]
-   }
-   ```
-
-4. Create `~/.sandcastle-factory/.env` with the token `claude setup-token` prints, and run `chmod 600` on it:
-
-   ```text
-   CLAUDE_CODE_OAUTH_TOKEN=...
-   ```
-
-5. Check the setup, create the labels, and start it:
+2. Run the installer:
 
    ```sh
-   npm run factory -- check
-   npm run factory -- labels
-   npm run factory
+   .sandcastle/factory/install.sh
    ```
 
+It asks for the repos to watch and a Claude token, checks the setup, creates the labels, and offers to run the factory as a service. Run it again after a change to the config, a new Node, or a `git pull`: it keeps your answers and offers a restart. `install.sh remove` takes the service away and keeps the rest.
+
+Everything it writes is in `~/.sandcastle-factory`: `config.json`, the token in `.env`, the logs and the checkouts.
+
+Without the service, start the factory in a terminal with `npm run factory`.
+
 ### Config
+
+`~/.sandcastle-factory/config.json`, for example:
+
+```json
+{
+  "machine": "mac",
+  "repos": [{ "repo": "owner/shop", "setup": "npm ci", "check": "npm test" }]
+}
+```
 
 | Key                   | Meaning                                                                        |
 | --------------------- | ------------------------------------------------------------------------------ |
@@ -55,26 +50,20 @@ Do this on each machine, from a clone of this repo.
 | `repos[].baseBranch`  | Where PRs go. Default: the repo's default branch.                              |
 | `repos[].allowPublic` | Needed for a public repo, where strangers can write what the agent reads.      |
 
-## Run it as a service
-
-`service` prints the service file for this machine, with your shell's `PATH` in it. Print it again when that changes.
-
-On a Mac (it runs while you are logged in, and logs to `~/.sandcastle-factory/factory.log`):
+## See what it does
 
 ```sh
-npm run -s factory:cli -- service > ~/Library/LaunchAgents/sandcastle.factory.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sandcastle.factory.plist
+.sandcastle/factory/monitor.sh          # the factory, its issues and its PRs
+.sandcastle/factory/monitor.sh watch    # the same, again every 30 seconds
+.sandcastle/factory/monitor.sh agent    # follow the agent at work
+.sandcastle/factory/monitor.sh log      # follow the factory's own log
 ```
 
-On Linux (`enable-linger` keeps it running while you are logged out):
+The issues and PRs are those of every machine; the logs are this machine's. When a job fails, its issue gets `agent:blocked` and a comment with the reason.
 
-```sh
-mkdir -p ~/.config/systemd/user
-npm run -s factory:cli -- service > ~/.config/systemd/user/sandcastle-factory.service
-systemctl --user enable --now sandcastle-factory
-sudo loginctl enable-linger "$USER"
-journalctl --user -u sandcastle-factory -f
-```
+## The service
+
+On a Mac it is the launchd agent `sandcastle.factory`, and runs while you are logged in. On Linux it is the systemd user service `sandcastle-factory`; the installer turns on lingering, so that it also runs while you are logged out. Both restart the factory when it stops, and carry the `PATH` of the shell that installed them.
 
 ## How the machines stay apart
 
