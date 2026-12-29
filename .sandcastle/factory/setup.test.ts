@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { claimMessage, parseClaim } from "./claim.ts";
 import { parseConfig } from "./config.ts";
 import { isRunning, lockMachine } from "./lock.ts";
+import { reportIn } from "./prompt.ts";
 import { serviceFile } from "./service.ts";
 import { formatStatus } from "./status.ts";
 
@@ -97,5 +98,22 @@ describe("status", () => {
     expect(text).toContain("#3 Issue 3");
     expect(text).not.toContain("Waiting");
     expect(text).toContain("o/gone\n  can't be read: HTTP 404");
+  });
+});
+
+describe("report", () => {
+  const wrap = (text: string) => `<pr_description>${text}</pr_description>`;
+
+  it("takes the last report, without what the agent said around it", () => {
+    expect(reportIn(`Looking.${wrap("old")}\n${wrap("\nnew\n")}\ndone`)).toBe(
+      "new",
+    );
+    expect(reportIn("I am done.")).toBeUndefined();
+  });
+
+  it("can't close another issue", () => {
+    expect(reportIn(wrap("Fixes #7, closes: o/shop#8. Fixed 9 tests."))).toBe(
+      "Fixes issue #7, closes: issue o/shop#8. Fixed 9 tests.",
+    );
   });
 });

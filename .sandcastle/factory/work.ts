@@ -9,6 +9,8 @@ import type { Platform } from "./labels.ts";
 /** How often a job starts over after the factory died in the middle of it. */
 const MAX_ATTEMPTS = 3;
 const MAX_REASON_CHARS = 4000;
+/** GitHub refuses a body of more than 65536 characters. */
+const MAX_REPORT_CHARS = 30_000;
 
 export interface Factory {
   readonly github: GitHub;
@@ -45,6 +47,7 @@ export const release = async (
 const prBody = (number: number, machine: string, result: JobResult): string => {
   const parts = [
     `Closes #${number}`,
+    ...result.reports.map((report) => report.slice(0, MAX_REPORT_CHARS)),
     `Implemented by the software factory on \`${machine}\`.`,
   ];
   if (result.check === "passed") {

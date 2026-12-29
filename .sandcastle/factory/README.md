@@ -59,7 +59,7 @@ Without the service, start the factory in a terminal with `npm run factory`.
 .sandcastle/factory/monitor.sh log      # follow the factory's own log
 ```
 
-The issues and PRs are those of every machine; the logs are this machine's. When a job fails, its issue gets `agent:blocked` and a comment with the reason.
+The issues and PRs are those of every machine; the logs are this machine's. A PR's text holds the agent's own report. When a job fails, its issue gets `agent:blocked` and a comment with the reason.
 
 ## The service
 
@@ -78,4 +78,5 @@ Each machine works on one issue at a time. Two PRs that touch the same files can
 - It works in a fresh clone, and can write only there. It can't read your home directory, your GitHub login or this config.
 - It has the Claude token and an open network, `localhost` included. Watch only repos whose issue writers you trust.
 - `setup` and `check` run in the sandbox too, without the Claude token.
+- Its commits carry your GitHub name and noreply address, not the ones in your git config.
 - The factory pushes with git hooks off, and never pushes a change to `.github/`.

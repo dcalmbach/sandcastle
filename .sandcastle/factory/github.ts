@@ -12,6 +12,12 @@ export interface IssueText {
   readonly comments: readonly { author: string; body: string }[];
 }
 
+/** A git identity. */
+export interface Author {
+  readonly name: string;
+  readonly email: string;
+}
+
 export interface PullRequest {
   readonly branch: string;
   readonly base: string;
@@ -139,6 +145,24 @@ const headOf = async (repo: string, branch: string) => {
     `repos/${repo}/git/ref/heads/${branch}`,
   ]);
   return ghJson(Commit, ["api", `repos/${repo}/git/commits/${ref.object.sha}`]);
+};
+
+const User = z.object({
+  id: z.number(),
+  login: z.string(),
+  name: z.string().nullable(),
+});
+
+/**
+ * The logged-in user with GitHub's noreply address, which links commits to
+ * the account without showing the address in this machine's git config.
+ */
+export const noreplyAuthor = async (): Promise<Author> => {
+  const { id, login, name } = await ghJson(User, ["api", "user"]);
+  return {
+    name: name === null || name === "" ? login : name,
+    email: `${id}+${login}@users.noreply.github.com`,
+  };
 };
 
 /** GitHub through the host's `gh` CLI and its login. */

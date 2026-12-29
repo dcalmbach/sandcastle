@@ -29,12 +29,12 @@ describe.skipIf(process.platform === "win32")("job", () => {
   const git = (cwd: string, ...args: string[]): string =>
     execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
-  const agentDoes = (script: string): void => {
+  const agentDoes = (script: string, says = ""): void => {
     const bin = path.join(root, "bin");
     mkdirSync(bin, { recursive: true });
     writeFileSync(
       path.join(bin, "claude"),
-      `#!/bin/sh\ncat > /dev/null\n${script}\necho '{"type":"result","subtype":"success","result":"<promise>COMPLETE</promise>"}'\n`,
+      `#!/bin/sh\ncat > /dev/null\n${script}\necho '{"type":"result","subtype":"success","result":"${says}<promise>COMPLETE</promise>"}'\n`,
     );
     chmodSync(path.join(bin, "claude"), 0o755);
     vi.stubEnv("PATH", `${bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
@@ -46,6 +46,7 @@ describe.skipIf(process.platform === "win32")("job", () => {
       cloneUrl: () => remote,
       agent: claudeCode("test", { captureSessions: false }),
       sandbox: () => noSandbox(),
+      author: { name: "Ada", email: "1+ada@users.noreply.github.com" },
       timeoutMinutes: 1,
     })({
       repo: { ...REPO, ...repo },
@@ -75,11 +76,21 @@ describe.skipIf(process.platform === "win32")("job", () => {
   });
 
   it("replaces the claim with the agent's commits", async () => {
-    agentDoes("echo hi > a.txt; git add a.txt; git commit -qm 'feat: a'");
+    agentDoes(
+      "echo hi > a.txt; git add a.txt; git commit -qm 'feat: a'",
+      "Working. <pr_description>Adds a.</pr_description>",
+    );
 
     const result = await run({ setup: "true", check: "test -f a.txt" });
 
-    expect(result).toStrictEqual({ check: "passed", uncommitted: [] });
+    expect(result).toStrictEqual({
+      check: "passed",
+      uncommitted: [],
+      reports: ["Adds a."],
+    });
+    expect(git(remote, "log", "-1", "--format=%an <%ae>", BRANCH)).toBe(
+      "Ada <1+ada@users.noreply.github.com>",
+    );
     expect(git(remote, "log", "--format=%s", BRANCH)).toBe("feat: a\ninitial");
   });
 

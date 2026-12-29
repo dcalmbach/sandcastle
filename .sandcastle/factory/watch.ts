@@ -2,7 +2,7 @@ import { claudeCode } from "@ai-hero/sandcastle";
 import { awake } from "./awake.ts";
 import type { FactoryConfig } from "./config.ts";
 import { createDispatcher } from "./dispatcher.ts";
-import { ghCli } from "./github.ts";
+import { ghCli, noreplyAuthor } from "./github.ts";
 import { createJobRunner } from "./job.ts";
 import type { Platform } from "./labels.ts";
 import { lockMachine } from "./lock.ts";
@@ -22,6 +22,7 @@ export const watch = async (options: {
     home,
     cloneUrl: githubUrl,
     sandbox: nativeSandbox,
+    author: await noreplyAuthor(),
     timeoutMinutes: config.jobTimeoutMinutes,
     agent: claudeCode(config.model, {
       env: agentEnv(),

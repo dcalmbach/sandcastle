@@ -7,6 +7,27 @@ const commentsOf = (issue: IssueText): string =>
         .map((comment) => `${comment.author}:\n${comment.body}`)
         .join("\n\n---\n\n");
 
+/** Where the agent puts its report: all it says while it works is output too. */
+const REPORT = /<pr_description>(?<text>[\s\S]*?)<\/pr_description>/gu;
+
+/** `Fixes #12`, in the forms that make GitHub close an issue on merge. */
+const CLOSES =
+  /\b(?<verb>close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?<gap>:?\s+)(?=(?:[\w.-]+\/[\w.-]+)?#\d|https:\/\/github\.com\/)/giu;
+
+/**
+ * The agent's last report, or undefined when it wrote none. The factory
+ * alone says which issue a PR closes, so the report can't close others.
+ */
+export const reportIn = (output: string): string | undefined => {
+  const text = [...output.matchAll(REPORT)].at(-1)?.groups?.["text"]?.trim();
+  return text === undefined || text === ""
+    ? undefined
+    : text.replaceAll(CLOSES, "$<verb>$<gap>issue ");
+};
+
+const reportRule = (what: string): string =>
+  `When you are done, describe ${what} for the person who reviews the pull request, in the issue's language: what changed and why, what you tested, and anything you noticed but left alone. Use Markdown without a title, and put names that start with \`@\` in backticks. Write it between <pr_description> and </pr_description>, then output <promise>COMPLETE</promise>.`;
+
 export const implementPrompt = (input: {
   readonly repo: string;
   readonly number: number;
@@ -36,7 +57,7 @@ ${input.check === undefined ? "" : `- Before your last commit, run \`${input.che
 - You have no GitHub login and no git remote. Don't push, open PRs or edit issues: that happens after you finish.
 - If the issue can't be implemented as written, commit nothing and end by saying what is missing.
 
-When you are done, output <promise>COMPLETE</promise>.
+${reportRule("your work")}
 `;
 
 export const fixPrompt = (input: {
@@ -51,5 +72,5 @@ The end of the check's output:
 
 ${input.output}
 
-When you are done, output <promise>COMPLETE</promise>.
+${reportRule("this fix")}
 `;

@@ -131,8 +131,6 @@ check_tools() {
   local major
   major="$(node -p 'process.versions.node.split(".")[0]')"
   [[ "$major" -ge 22 ]] || die "Node 22 or later is needed, this is $(node -v)."
-  git config user.email >/dev/null ||
-    die "git has no user.email. Set it with: git config --global user.email YOU@EXAMPLE.COM"
   echo "All there."
 }
 

@@ -1,6 +1,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { exec } from "./exec.ts";
+import type { Author } from "./github.ts";
 
 /**
  * `gh`'s login, handed to one git command. Never stored in the checkout's
@@ -31,8 +32,9 @@ export const createWorkspace = async (options: {
   readonly url: string;
   readonly branch: string;
   readonly baseBranch: string;
+  readonly author: Author;
 }): Promise<Workspace> => {
-  const { dir, url, branch, baseBranch } = options;
+  const { dir, url, branch, baseBranch, author } = options;
   // Whatever an earlier job left here was written by its agent.
   await rm(dir, { recursive: true, force: true });
   await mkdir(path.dirname(dir), { recursive: true });
@@ -48,6 +50,8 @@ export const createWorkspace = async (options: {
   ]);
   const git = async (...args: string[]) => exec("git", args, { cwd: dir });
   await git("remote", "remove", "origin");
+  await git("config", "user.name", author.name);
+  await git("config", "user.email", author.email);
   await git("checkout", "--quiet", "-b", branch);
   const head = await git("rev-parse", "HEAD");
   return { dir, url, branch, base: head.trim() };

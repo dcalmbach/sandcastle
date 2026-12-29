@@ -36,14 +36,6 @@ const describeError = (error: unknown): string => {
     : error.message;
 };
 
-const checkGitIdentity = async (): Promise<void> => {
-  try {
-    await exec("git", ["config", "user.email"]);
-  } catch {
-    throw new Error("git has no user.email: the agent's commits need one.");
-  }
-};
-
 const checkRepo = async ({ repo, allowPublic }: RepoConfig): Promise<void> => {
   const info = await ghCli.repoInfo(repo);
   const found = [
@@ -65,7 +57,7 @@ export const problems = async (config: FactoryConfig): Promise<string[]> => {
     agentEnv,
     nativeSandbox,
     async () => exec("claude", ["--version"]),
-    checkGitIdentity,
+    async () => exec("git", ["--version"]),
     ...config.repos.map((repo) => async () => checkRepo(repo)),
   ];
   const results = await Promise.allSettled(

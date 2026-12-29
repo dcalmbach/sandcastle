@@ -90,7 +90,11 @@ const pushes =
   async (job) => {
     github.heads.set(job.branch, { sha: "work", message: "feat: work" });
     done.push(job.number);
-    return { check: "passed", uncommitted: [] };
+    return {
+      check: "passed",
+      uncommitted: [],
+      reports: ["Adds the thing."],
+    };
   };
 
 const factoryOn = (
@@ -126,7 +130,7 @@ describe("dispatcher", () => {
     expect(github.prs).toMatchObject([
       { branch: "agent/issue-4", base: "main" },
     ]);
-    expect(github.prs[0]?.body).toContain("Closes #4");
+    expect(github.prs[0]?.body).toMatch(/^Closes #4\n\nAdds the thing\./u);
     expect(github.labelsOf(4)).toStrictEqual(["bug"]);
   });
 
