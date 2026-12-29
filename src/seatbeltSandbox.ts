@@ -133,6 +133,9 @@ const sandboxEnv = (
   // temp dir, not TMPDIR, and prints an error on every call when it can't.
   // `xcrun_db` moves the cache file into the private temp dir.
   xcrun_db: join(dirs.tmp, "xcrun_db"),
+  // zsh, which agents run commands with on macOS, ignores TMPDIR too: it
+  // writes each here-document to a file named TMPPREFIX, by default /tmp/zsh.
+  TMPPREFIX: join(dirs.tmp, "zsh"),
   ...userEnv,
   // The private bin dir first, for its mktemp shim.
   PATH: [

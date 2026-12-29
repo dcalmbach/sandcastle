@@ -150,7 +150,7 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
     expect(result.stdout.trim()).toBe(String(payload.length));
   });
 
-  it("passes only the declared env, PATH, HOME, TMPDIR, CLAUDE_CODE_TMPDIR and xcrun_db", async () => {
+  it("passes only the declared env, PATH, HOME, TMPDIR, CLAUDE_CODE_TMPDIR, TMPPREFIX and xcrun_db", async () => {
     await using sandbox = await open();
 
     const result = await sandbox.exec("env | cut -d= -f1 | sort");
@@ -160,7 +160,14 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
       .split("\n")
       .filter((name) => isPassedIn(name));
     expect(new Set(names)).toStrictEqual(
-      new Set(["CLAUDE_CODE_TMPDIR", "HOME", "PATH", "TMPDIR", "xcrun_db"]),
+      new Set([
+        "CLAUDE_CODE_TMPDIR",
+        "HOME",
+        "PATH",
+        "TMPDIR",
+        "TMPPREFIX",
+        "xcrun_db",
+      ]),
     );
   });
 
@@ -197,6 +204,24 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
 
     expect(result).toMatchObject({ exitCode: 0, stdout: own });
   });
+
+  // Agents run commands with the user's shell, zsh on macOS. It writes a
+  // here-document to a temp file under TMPPREFIX, not TMPDIR.
+  it.each(["/bin/zsh -f", "/bin/bash", "/bin/sh"])(
+    "runs a here-document in %s",
+    async (shell) => {
+      await using sandbox = await open();
+
+      const result = await sandbox.exec(shell, {
+        stdin: "cat <<'E'\nfrom a here-document\nE\n",
+      });
+
+      expect(result).toMatchObject({
+        exitCode: 0,
+        stdout: "from a here-document\n",
+      });
+    },
+  );
 
   // Apple's mktemp ignores TMPDIR and picks the host's per-user temp dir,
   // which the profile denies (#1784). A shim first on PATH points it at
