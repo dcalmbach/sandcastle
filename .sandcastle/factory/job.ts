@@ -12,6 +12,8 @@ import {
   uncommittedFiles,
 } from "./workspace.ts";
 import type { Workspace } from "./workspace.ts";
+import { swiftDirs } from "./swift.ts";
+import type { SwiftDirs } from "./swift.ts";
 
 const SETUP_TIMEOUT_MS = 20 * 60_000;
 const OUTPUT_TAIL_CHARS = 8000;
@@ -43,7 +45,7 @@ interface Deps {
   readonly home: string;
   readonly cloneUrl: (repo: string) => string;
   readonly agent: AgentProvider;
-  readonly sandbox: () => SandboxProvider;
+  readonly sandbox: (options?: SwiftDirs["options"]) => SandboxProvider;
   /** Whom the agent's commits are by. */
   readonly author: Author;
   readonly timeoutMinutes: number;
@@ -115,6 +117,9 @@ const agentIn = (
   return { runAgent, reports };
 };
 
+const usesSwiftDirs = ({ repo }: Job): boolean =>
+  repo.swift === true && process.platform === "darwin";
+
 /** Everything that happens in the sandbox. */
 const implement = async (
   deps: Deps,
@@ -127,7 +132,12 @@ const implement = async (
   try {
     const { runAgent, reports } = agentIn(sandbox, { deps, job, signal });
     const { stdout } = await runAgent(
-      implementPrompt({ ...job, repo: repo.repo, check: repo.check }),
+      implementPrompt({
+        ...job,
+        repo: repo.repo,
+        check: repo.check,
+        swift: usesSwiftDirs(job),
+      }),
     );
     if ((await commitCount(workspace)) === 0) {
       throw new Error(
@@ -151,6 +161,20 @@ const implement = async (
   }
 };
 
+/** `implement`, with the dirs Swift needs around it where the repo asks. */
+const implementWithDirs: typeof implement = async (deps, job, workspace) => {
+  if (!usesSwiftDirs(job)) {
+    return implement(deps, job, workspace);
+  }
+  const { options, remove } = await swiftDirs(slugOf(job));
+  const sandbox = () => deps.sandbox(options);
+  try {
+    return await implement({ ...deps, sandbox }, job, workspace);
+  } finally {
+    await remove();
+  }
+};
+
 export const createJobRunner =
   (deps: Deps): RunJob =>
   async (job) => {
@@ -161,7 +185,7 @@ export const createJobRunner =
       baseBranch: job.baseBranch,
       author: deps.author,
     });
-    const done = await implement(deps, job, workspace);
+    const done = await implementWithDirs(deps, job, workspace);
     if (await changesWorkflows(workspace)) {
       throw new Error(
         `The agent changed files under .github/, which the factory never pushes. Its work is in ${workspace.dir} on the machine that ran it, until the next try.`,

@@ -47,8 +47,23 @@ Without the service, start the factory in a terminal with `npm run factory`.
 | `repos[].repo`        | `owner/name`.                                                                  |
 | `repos[].setup`       | Runs in the sandbox before the agent, such as `npm ci`.                        |
 | `repos[].check`       | Runs in the sandbox after the agent. If it fails, the agent gets one more try. |
+| `repos[].swift`       | `true` for a Swift package: see [Swift packages](#swift-packages).             |
 | `repos[].baseBranch`  | Where PRs go. Default: the repo's default branch.                              |
 | `repos[].allowPublic` | Needed for a public repo, where strangers can write what the agent reads.      |
+
+### Swift packages
+
+Swift's tools write to your user temp and cache directories, which the Mac sandbox denies. With `"swift": true`, each job gets a directory of its own in both, and nothing else in them is opened. Your check needs two flags:
+
+```json
+{
+  "repo": "owner/app",
+  "swift": true,
+  "check": "swift test --disable-sandbox --build-system native"
+}
+```
+
+`--disable-sandbox` turns off SwiftPM's own sandbox, which can't start inside ours. `--build-system native` picks SwiftPM's older build system, because the default one can't link there. SwiftPM has deprecated it, so a later Xcode may break this. `xcodebuild` doesn't work in the sandbox. On Linux the setting does nothing.
 
 ## See what it does
 

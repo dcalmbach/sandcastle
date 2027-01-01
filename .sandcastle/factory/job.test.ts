@@ -11,12 +11,17 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { claudeCode } from "@ai-hero/sandcastle";
+import type { SandboxProvider } from "@ai-hero/sandcastle";
 import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RepoConfig } from "./config.ts";
 import { createJobRunner } from "./job.ts";
+import type { SwiftDirs } from "./swift.ts";
 
 const REPO: RepoConfig = { repo: "o/shop", allowPublic: false };
+
+const mountedIn = (options?: SwiftDirs["options"]): string[] =>
+  (options?.mounts ?? []).map(({ hostPath }) => hostPath);
 
 // A real clone, a real agent process (a script) and a real push, to a bare
 // repo on disk. noSandbox() only because CI has no native sandbox.
@@ -40,12 +45,16 @@ describe.skipIf(process.platform === "win32")("job", () => {
     vi.stubEnv("PATH", `${bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
   };
 
-  const run = async (repo: Partial<RepoConfig> = {}) =>
+  const run = async (
+    repo: Partial<RepoConfig> = {},
+    sandbox: (options?: SwiftDirs["options"]) => SandboxProvider = () =>
+      noSandbox(),
+  ) =>
     createJobRunner({
       home: path.join(root, "home"),
       cloneUrl: () => remote,
       agent: claudeCode("test", { captureSessions: false }),
-      sandbox: () => noSandbox(),
+      sandbox,
       author: { name: "Ada", email: "1+ada@users.noreply.github.com" },
       timeoutMinutes: 1,
     })({
@@ -152,6 +161,22 @@ describe.skipIf(process.platform === "win32")("job", () => {
       "someone else",
     );
   });
+
+  it.skipIf(process.platform !== "darwin")(
+    "gives a Swift repo dirs of its own, for the length of the job",
+    async () => {
+      agentDoes("echo a > a.txt; git add a.txt; git commit -qm a");
+      let dirs: string[] = [];
+
+      await run({ swift: true, check: "true" }, (options) => {
+        dirs = mountedIn(options);
+        expect(dirs.map((dir) => existsSync(dir))).toStrictEqual([true, true]);
+        return noSandbox();
+      });
+
+      expect(dirs.map((dir) => existsSync(dir))).toStrictEqual([false, false]);
+    },
+  );
 
   it("starts each job from a fresh clone", async () => {
     agentDoes("echo a > a.txt; git add a.txt; git commit -qm a; touch left");

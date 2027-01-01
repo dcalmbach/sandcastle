@@ -8,12 +8,13 @@ import { exec } from "./exec.ts";
 import { ghCli } from "./github.ts";
 import { inTurn } from "./inTurn.ts";
 import { BLOCKED, IN_PROGRESS, START_LABELS } from "./labels.ts";
+import type { SwiftDirs } from "./swift.ts";
 
 const TOKENS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
 
 /** Never noSandbox(): the agent reads text other people wrote. */
-export const nativeSandbox = () =>
-  process.platform === "darwin" ? seatbelt() : bwrap();
+export const nativeSandbox = (options?: SwiftDirs["options"]) =>
+  process.platform === "darwin" ? seatbelt(options) : bwrap();
 
 /** The agent's login: the first of `TOKENS` that is set. */
 export const agentEnv = (): Record<string, string> => {
@@ -55,7 +56,7 @@ const checkRepo = async ({ repo, allowPublic }: RepoConfig): Promise<void> => {
 export const problems = async (config: FactoryConfig): Promise<string[]> => {
   const checks: (() => unknown)[] = [
     agentEnv,
-    nativeSandbox,
+    () => nativeSandbox(),
     async () => exec("claude", ["--version"]),
     async () => exec("git", ["--version"]),
     ...config.repos.map((repo) => async () => checkRepo(repo)),

@@ -17,6 +17,8 @@ const RepoConfig = z.strictObject({
   setup: z.string().min(1).optional(),
   /** Runs in the sandbox after the agent, such as `npm test`. */
   check: z.string().min(1).optional(),
+  /** Lets `swift build` and `swift test` work in the Mac sandbox. */
+  swift: z.boolean().optional(),
   /** The branch PRs go to; the repo's default branch when left out. */
   baseBranch: z.string().min(1).optional(),
   /** Strangers can write issues on a public repo, so it must opt in. */

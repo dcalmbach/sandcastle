@@ -1,4 +1,5 @@
 import type { IssueText } from "./github.ts";
+import { SWIFT_FLAGS } from "./swift.ts";
 
 const commentsOf = (issue: IssueText): string =>
   issue.comments.length === 0
@@ -34,6 +35,8 @@ export const implementPrompt = (input: {
   readonly issue: IssueText;
   readonly branch: string;
   readonly check: string | undefined;
+  /** Whether the agent works on a Swift package in the Mac sandbox. */
+  readonly swift: boolean;
 }): string => `# Task
 
 Implement issue #${input.number} of ${input.repo}: ${input.issue.title}
@@ -52,7 +55,7 @@ ${commentsOf(input.issue)}
 
 - Work only on this issue.
 - Add or update tests where the repo has them.
-${input.check === undefined ? "" : `- Before your last commit, run \`${input.check}\` and make it pass.\n`}- Commit all of your work on \`${input.branch}\`. What you don't commit is lost.
+${input.check === undefined ? "" : `- Before your last commit, run \`${input.check}\` and make it pass.\n`}${input.swift ? `- Run \`swift build\` and \`swift test\` with \`${SWIFT_FLAGS}\`. They fail in this sandbox without it. \`xcodebuild\` doesn't work here.\n` : ""}- Commit all of your work on \`${input.branch}\`. What you don't commit is lost.
 - Don't change anything under \`.github/\`: the whole branch would be thrown away.
 - You have no GitHub login and no git remote. Don't push, open PRs or edit issues: that happens after you finish.
 - If the issue can't be implemented as written, commit nothing and end by saying what is missing.
