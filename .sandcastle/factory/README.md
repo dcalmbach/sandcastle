@@ -65,6 +65,8 @@ Swift's tools write to your user temp and cache directories, which the Mac sandb
 
 `--disable-sandbox` turns off SwiftPM's own sandbox, which can't start inside ours. `--build-system native` picks SwiftPM's older build system, because the default one can't link there. SwiftPM has deprecated it, so a later Xcode may break this. `xcodebuild` doesn't work in the sandbox. On Linux the setting does nothing.
 
+macOS may keep the factory from deleting a job's temp directory, `sandcastle-swift-…`. It is harmless, and macOS clears it itself.
+
 ## See what it does
 
 ```sh

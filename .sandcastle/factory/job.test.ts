@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -175,6 +176,41 @@ describe.skipIf(process.platform === "win32")("job", () => {
       });
 
       expect(dirs.map((dir) => existsSync(dir))).toStrictEqual([false, false]);
+    },
+  );
+
+  it.skipIf(process.platform !== "darwin")(
+    "pushes a Swift repo's work when its dirs can't be removed, and can retry",
+    async () => {
+      const locked: string[] = [];
+      const lockDir = (options?: SwiftDirs["options"]): SandboxProvider => {
+        const items = path.join(
+          ...mountedIn(options).slice(0, 1),
+          "TemporaryItems",
+        );
+        mkdirSync(path.join(items, "item"), { recursive: true });
+        chmodSync(items, 0o500);
+        locked.push(items);
+        return noSandbox();
+      };
+      try {
+        agentDoes("echo a > a.txt; git add a.txt; git commit -qm a");
+        await run({ swift: true }, lockDir);
+        claimSha = git(remote, "rev-parse", BRANCH);
+        agentDoes("echo b > b.txt; git add b.txt; git commit -qm b");
+        await run({ swift: true }, lockDir);
+
+        expect(locked.map((dir) => existsSync(dir))).toStrictEqual([
+          true,
+          true,
+        ]);
+        expect(git(remote, "log", "-1", "--format=%s", BRANCH)).toBe("b");
+      } finally {
+        for (const dir of locked) {
+          chmodSync(dir, 0o700);
+          rmSync(path.dirname(dir), { recursive: true });
+        }
+      }
     },
   );
 
